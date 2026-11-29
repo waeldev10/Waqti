@@ -2,6 +2,8 @@
   "name": "waqti",
   "private": true,
   "version": "0.0.0",
+  "description": "تطبيق عربي لتنظيم جلسات التركيز والراحة ومتابعة مواقيت الصلاة.",
+  "keywords": ["waqti", "pomodoro", "focus-timer", "prayer-times", "arabic", "rtl"],
   "type": "module",
   "scripts": {
     "dev": "vite",

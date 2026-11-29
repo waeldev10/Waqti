@@ -1,0 +1,19 @@
+{
+  "id": "/Waqti/",
+  "name": "وقتي — تنظيم يومك",
+  "short_name": "وقتي",
+  "description": "نظّم جلسات التركيز والراحة، وتابع مواقيت الصلاة في تجربة عربية بسيطة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/Waqti/",
+  "scope": "/Waqti/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0C5548",
+  "background_color": "#F7FAF8",
+  "icons": [
+    { "src": "/Waqti/icons.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/Waqti/icons.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ],
+  "categories": ["productivity", "lifestyle"]
+}

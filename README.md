@@ -1,75 +1,38 @@
-# React + TypeScript + Vite
+# وقتي | Waqti
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+تطبيق عربي باتجاه RTL لتنظيم جلسات التركيز والراحة ومتابعة مواقيت الصلاة. تجهز هذه المرحلة الهوية والبنية وبيانات الظهور في محركات البحث؛ بناء واجهات التطبيق يأتي في المراحل التالية.
 
-Currently, two official plugins are available:
+## التشغيل المحلي
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## البناء والتحقق
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm run build
+npm run lint
 ```
+
+## الخط المحلي
+
+يستخدم التطوير المحلي عائلة **Thmanyah Sans** من مجلد `local-fonts/` عند وجود الملفات التالية:
+
+- `thmanyahsans-Light.woff2`
+- `thmanyahsans-Regular.woff2`
+- `thmanyahsans-Bold.woff2`
+
+ملفات هذا المجلد محلية ولا تدخل في build. ملف `.gitignore` بقي افتراضيًا، لذلك استثنِ `local-fonts/` يدويًا عند تجهيز commit حتى تبقى ملفات الخط محلية.
+
+## الهوية والواجهة
+
+- اللون الأساسي: `#0C5548` مع تدرجات أخضر داكن وفاتح.
+- اللغة والاتجاه الافتراضيان: العربية وRTL.
+- اتجاه RTL وحالات تركيز مرئية واحترام إعداد تقليل الحركة.
+- يدعم الوضع الداكن وفق تفضيل النظام.
+
+## النشر
+
+إعداد `base` الحالي يستهدف GitHub Pages في مستودع `Waqti` على حساب `waeldev10`. حدّث `vite.config.ts` وبيانات canonical وOpen Graph وملفات sitemap/robots إذا تغيّر عنوان النشر.

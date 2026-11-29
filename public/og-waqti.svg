@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="113" y1="44" x2="1080" y2="621" gradientUnits="userSpaceOnUse"><stop stop-color="#F7FAF8"/><stop offset="1" stop-color="#E5F1EB"/></linearGradient>
+    <linearGradient id="brand" x1="755" y1="146" x2="1064" y2="475" gradientUnits="userSpaceOnUse"><stop stop-color="#187665"/><stop offset="1" stop-color="#083E35"/></linearGradient>
+  </defs>
+  <rect width="1200" height="630" rx="30" fill="url(#bg)"/>
+  <circle cx="923" cy="319" r="196" fill="#D4E9DF"/>
+  <rect x="790" y="186" width="266" height="266" rx="72" fill="url(#brand)"/>
+  <circle cx="923" cy="302" r="77" fill="none" stroke="#fff" stroke-width="12"/>
+  <path d="M923 248v57l42 27" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="14"/>
+  <path d="M873 399h100" stroke="#B6E4D3" stroke-linecap="round" stroke-width="12"/>
+  <text x="704" y="276" fill="#0C5548" font-family="Arial,sans-serif" font-size="74" font-weight="700" text-anchor="end" direction="rtl">وقتي</text>
+  <text x="704" y="355" fill="#173A33" font-family="Arial,sans-serif" font-size="36" text-anchor="end" direction="rtl">أنجز بتركيز، وعِش يومك بوقته</text>
+  <text x="704" y="415" fill="#687C76" font-family="Arial,sans-serif" font-size="24" text-anchor="end" direction="rtl">تنظيم التركيز والراحة ومواقيت الصلاة</text>
+</svg>
