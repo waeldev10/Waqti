@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarDays, Coffee, Focus, Moon, MoonStar, RotateCcw, Settings2, Sun, Timer } from 'lucide-react'
+import { CalendarDays, Coffee, Focus, Info, Moon, MoonStar, RotateCcw, Settings2, Sun, Timer } from 'lucide-react'
+import { AboutDialog } from './components/AboutDialog'
 import { AnalogClock } from './components/AnalogClock'
 import { CycleProgress } from './components/CycleProgress'
 import { PrayerTimesPanel } from './components/PrayerTimesPanel'
@@ -110,8 +111,10 @@ function App() {
   const [online, setOnline] = useState(() => navigator.onLine)
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [today, setToday] = useState(() => Date.now())
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
+  const closeAbout = useCallback(() => setAboutOpen(false), [])
   const callbacks = useMemo(() => ({ onModeChange: () => undefined, onComplete: () => undefined }), [])
   const timer = useTimer(settings, callbacks)
 
@@ -243,6 +246,15 @@ function App() {
           >
             <Settings2 size={19} aria-hidden="true" />
           </button>
+          <button
+            className="flex size-[42px] items-center justify-center rounded-[13px] border border-transparent bg-transparent p-0 text-text-secondary transition-colors duration-150 hover:border-border hover:bg-surface hover:text-brand focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus max-[680px]:size-[39px]"
+            type="button"
+            onClick={() => setAboutOpen(true)}
+            aria-label="معلومات عن التطبيق"
+            title="معلومات عن التطبيق"
+          >
+            <Info size={19} aria-hidden="true" />
+          </button>
         </div>
       </header>
 
@@ -346,6 +358,8 @@ function App() {
           onOpenSettings={() => { setSettingsOpen(true) }}
         />
       </main>
+
+      <AboutDialog open={aboutOpen} onClose={closeAbout} />
 
       <TimerSettingsDialog
         open={settingsOpen}
