@@ -34,23 +34,32 @@ export function AnalogClock({ progress }: AnalogClockProps) {
   const hourRef = useRef<SVGLineElement>(null)
 
   useEffect(() => {
-    let frame = 0
-    let lastPaint = 0
-    const update = (time: number) => {
-      if (time - lastPaint >= 50) {
-        lastPaint = time
-        const now = new Date()
-        const seconds = now.getSeconds()
-        const minutes = now.getMinutes() + seconds / 60
-        const hours = (now.getHours() % 12) + minutes / 60
-        secondRef.current?.setAttribute('transform', 'rotate(' + seconds * 6 + ' ' + CENTER + ' ' + CENTER + ')')
-        minuteRef.current?.setAttribute('transform', 'rotate(' + minutes * 6 + ' ' + CENTER + ' ' + CENTER + ')')
-        hourRef.current?.setAttribute('transform', 'rotate(' + hours * 30 + ' ' + CENTER + ' ' + CENTER + ')')
-      }
-      frame = window.requestAnimationFrame(update)
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let timeout = 0
+
+    const update = () => {
+      const now = new Date()
+      const seconds = now.getSeconds()
+      const minutes = now.getMinutes() + seconds / 60
+      const hours = (now.getHours() % 12) + minutes / 60
+      secondRef.current?.setAttribute('transform', 'rotate(' + seconds * 6 + ' ' + CENTER + ' ' + CENTER + ')')
+      minuteRef.current?.setAttribute('transform', 'rotate(' + minutes * 6 + ' ' + CENTER + ' ' + CENTER + ')')
+      hourRef.current?.setAttribute('transform', 'rotate(' + hours * 30 + ' ' + CENTER + ' ' + CENTER + ')')
+      const interval = motionPreference.matches ? 1000 : 50
+      timeout = window.setTimeout(update, interval - (Date.now() % interval))
     }
-    frame = window.requestAnimationFrame(update)
-    return () => window.cancelAnimationFrame(frame)
+
+    const onMotionPreferenceChange = () => {
+      window.clearTimeout(timeout)
+      update()
+    }
+
+    update()
+    motionPreference.addEventListener('change', onMotionPreferenceChange)
+    return () => {
+      window.clearTimeout(timeout)
+      motionPreference.removeEventListener('change', onMotionPreferenceChange)
+    }
   }, [])
 
   const safeProgress = Math.max(0, Math.min(1, progress))

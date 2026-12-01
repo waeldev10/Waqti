@@ -99,6 +99,8 @@ export async function fetchPrayerDayFromCity(
   });
 }
 
+const PRAYER_CACHE_INDEX_KEY = 'waqti:prayer-cache-index:v1'
+
 export function prayerCacheKey(signature: string): string {
   return `waqti:prayer-cache:v1:${encodeURIComponent(signature)}`;
 }
@@ -126,6 +128,35 @@ export function cachePrayerDay(signature: string, prayers: PrayerTime[]) {
     const newestFirst = Object.keys(days).sort((left, right) => right.localeCompare(left));
     for (const oldKey of newestFirst.slice(8)) delete days[oldKey];
     window.localStorage.setItem(key, JSON.stringify(days));
+
+    let previousSignatures: string[] = [];
+    try {
+      const stored = window.localStorage.getItem(PRAYER_CACHE_INDEX_KEY);
+      if (stored) {
+        const parsed: unknown = JSON.parse(stored);
+        if (Array.isArray(parsed)) previousSignatures = parsed.filter((item): item is string => typeof item === 'string');
+      } else {
+        const oldKeys: string[] = [];
+        for (let index = 0; index < window.localStorage.length; index += 1) {
+          const oldKey = window.localStorage.key(index);
+          if (oldKey?.startsWith('waqti:prayer-cache:v1:')) oldKeys.push(oldKey);
+        }
+        previousSignatures = oldKeys.reverse().slice(0, 2).flatMap((oldKey) => {
+          try { return [decodeURIComponent(oldKey.slice('waqti:prayer-cache:v1:'.length))]; }
+          catch { return []; }
+        });
+      }
+    } catch {
+      previousSignatures = [];
+    }
+
+    const recent = [signature, ...previousSignatures.filter((item) => item !== signature)].slice(0, 3);
+    window.localStorage.setItem(PRAYER_CACHE_INDEX_KEY, JSON.stringify(recent));
+    const retainedKeys = new Set(recent.map(prayerCacheKey));
+    for (let index = window.localStorage.length - 1; index >= 0; index -= 1) {
+      const oldKey = window.localStorage.key(index);
+      if (oldKey?.startsWith('waqti:prayer-cache:v1:') && !retainedKeys.has(oldKey)) window.localStorage.removeItem(oldKey);
+    }
   } catch {
     // Prayer calculation remains available locally if storage is unavailable.
   }

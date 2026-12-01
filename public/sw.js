@@ -1,12 +1,14 @@
 const CACHE_PREFIX = 'waqti-'
-const CACHE_NAME = 'waqti-shell-v6'
+const CACHE_NAME = 'waqti-shell-v7'
 const APP_SCOPE = self.registration.scope
 const appUrl = (path = '') => new URL(path, APP_SCOPE).href
 const INDEX_URL = appUrl('index.html')
-const SHELL_URLS = [
+const REQUIRED_SHELL_URLS = [
   appUrl(''),
   INDEX_URL,
   appUrl('manifest.webmanifest'),
+]
+const OPTIONAL_SHELL_URLS = [
   appUrl('icons.svg'),
   appUrl('favicon.svg'),
   appUrl('pwa-192.png'),
@@ -52,12 +54,21 @@ async function getBuildAssets(cache) {
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const shell = await caches.open(CACHE_NAME)
-    await shell.addAll(SHELL_URLS)
+    await shell.addAll(REQUIRED_SHELL_URLS)
     const buildAssets = await getBuildAssets(shell)
     const coreAssets = buildAssets.filter((asset) => /\.(js|css)$/.test(new URL(asset).pathname))
-    const optionalAssets = buildAssets.filter((asset) => !coreAssets.includes(asset))
+    const optionalAssets = [...new Set([
+      ...OPTIONAL_SHELL_URLS,
+      ...buildAssets.filter((asset) => !coreAssets.includes(asset)),
+    ])]
     await shell.addAll(coreAssets)
-    await Promise.allSettled(optionalAssets.map((asset) => shell.add(asset)))
+    const optionalResults = await Promise.allSettled(optionalAssets.map((asset) => shell.add(asset)))
+    if (self.location.hostname === 'localhost' || self.location.hostname === '127.0.0.1') {
+      const failedAssets = optionalResults.flatMap((result, index) =>
+        result.status === 'rejected' ? [optionalAssets[index]] : [],
+      )
+      if (failedAssets.length) console.warn('[Waqti SW] Optional cache misses:', failedAssets)
+    }
     await self.skipWaiting()
   })())
 })
