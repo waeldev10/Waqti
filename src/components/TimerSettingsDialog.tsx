@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
-import { Bell, BellOff, Check, ChevronDown, LocateFixed, Moon, Palette, RotateCcw, Settings2, Sun, Timer, X } from 'lucide-react'
+import { BellRing, Check, ChevronDown, LocateFixed, Moon, Palette, RotateCcw, Settings2, Sun, Timer, Volume2, X } from 'lucide-react'
 import type { TimerSettings } from '../types/timer'
 import type { PrayerSettings } from '../types/prayer'
 import { CALCULATION_METHODS } from '../utils/prayer'
 import { COUNTRIES, findCountry } from '../data/cities'
 import type { ColorPreset } from '../utils/appearance'
 import { COLOR_PRESETS } from '../utils/appearance'
+import { ALERT_PREVIEWS } from '../services/audio'
+import type { AlertSound } from '../services/audio'
 
 type Theme = 'light' | 'dark'
 interface TimerSettingsDialogProps {
@@ -27,6 +29,15 @@ interface TimerSettingsDialogProps {
   notificationsSupported: boolean
   notificationPermission: NotificationPermission | 'unsupported'
   onTogglePrayerAlerts: () => void
+  soundEnabled: boolean
+  soundVolume: number
+  timerNotificationsEnabled: boolean
+  audioMessage: string
+  onSoundEnabledChange: (enabled: boolean) => void
+  onSoundVolumeChange: (volume: number) => void
+  onToggleTimerNotifications: () => void
+  onTestNotification: () => void
+  onTestSound: (sound: AlertSound) => void
   onClose: () => void
   onChange: (settings: TimerSettings) => void
   onReset: () => void
@@ -219,6 +230,15 @@ export function TimerSettingsDialog({
   notificationsSupported,
   notificationPermission,
   onTogglePrayerAlerts,
+  soundEnabled,
+  soundVolume,
+  timerNotificationsEnabled,
+  audioMessage,
+  onSoundEnabledChange,
+  onSoundVolumeChange,
+  onToggleTimerNotifications,
+  onTestNotification,
+  onTestSound,
   onClose,
   onChange,
   onReset,
@@ -314,7 +334,7 @@ export function TimerSettingsDialog({
           <CollapsibleSection
             id="timer"
             title="المؤقت"
-            description="المدد بالدقائق، وتطبق على الجلسات القادمة."
+            description="المدد بالدقائق، وتطبق على الجلسات القادمة"
             icon={<Timer size={17} />}
             open={openSection === 'timer'}
             onToggle={() => setOpenSection(openSection === 'timer' ? null : 'timer')}
@@ -326,7 +346,7 @@ export function TimerSettingsDialog({
               <NumberField label="جلسات قبل الراحة الطويلة" description="عدد جلسات التركيز في المجموعة" value={settings.longBreakInterval} min={2} max={12} onChange={(value) => changeTimer({ longBreakInterval: value })} />
               <NumberField label="عدد المجموعات" description="إجمالي مجموعات التركيز في الجولة" value={settings.totalCycles} min={1} max={20} onChange={(value) => changeTimer({ totalCycles: value })} />
             </div>
-            <p className="rounded-[11px] border border-border px-3 py-2.5 text-[.76rem] leading-[1.6] text-text-muted">تحفظ الإعدادات في هذا المتصفح، وتؤثر التغييرات الجديدة على الجلسات القادمة.</p>
+            <p className="rounded-[11px] border border-border px-3 py-2.5 text-[.76rem] leading-[1.6] text-text-muted">تحفظ الإعدادات في هذا المتصفح، وتؤثر التغييرات الجديدة على الجلسات القادمة</p>
             <button type="button" className={ghostButton + ' w-full'} onClick={onReset}>
               <RotateCcw size={16} aria-hidden="true" /> استعادة إعدادات المؤقت الافتراضية
             </button>
@@ -335,7 +355,7 @@ export function TimerSettingsDialog({
           <CollapsibleSection
             id="prayer"
             title="الصلاة والموقع"
-            description="حدد المدينة وطريقة الحساب والتنبيهات."
+            description="حدد المدينة وطريقة الحساب والتنبيهات"
             icon={<LocateFixed size={17} />}
             open={openSection === 'prayer'}
             onToggle={() => setOpenSection(openSection === 'prayer' ? null : 'prayer')}
@@ -390,29 +410,70 @@ export function TimerSettingsDialog({
               onChange={(value) => changePrayer({ warningMinutes: value })}
             />
 
-            <button
-              type="button"
-              className={'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 font-bold transition-colors focus-visible:outline-3 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50 ' + (prayerAlertsEnabled ? 'border-brand bg-brand-soft text-brand' : 'border-border bg-surface text-text-secondary hover:bg-surface-2')}
-              onClick={onTogglePrayerAlerts}
-              disabled={!notificationsSupported}
-              aria-pressed={prayerAlertsEnabled}
-            >
-              {prayerAlertsEnabled ? <Bell size={17} /> : <BellOff size={17} />}
-              {prayerAlertsEnabled ? 'إيقاف تنبيهات الصلاة' : 'تفعيل تنبيهات الصلاة'}
-            </button>
-            {!notificationsSupported ? (
-              <p className="m-0 text-xs text-text-muted">إشعارات المتصفح غير متاحة في هذا المتصفح.</p>
-            ) : notificationPermission === 'denied' ? (
-              <p className="m-0 text-xs text-text-muted">إذن الإشعارات مرفوض من المتصفح. يمكنك تغييره من إعدادات الموقع.</p>
-            ) : (
-              <p className="m-0 text-xs text-text-muted">تظهر التنبيهات عندما تكون الصفحة مفتوحة، مع إشعار قبل الوقت وعند دخوله.</p>
-            )}
           </CollapsibleSection>
 
           <CollapsibleSection
+            id="notifications"
+            title="الإشعارات والصوت"
+            description="تحكم في النطق العربي وتنبيهات الجلسات والصلاة"
+            icon={<BellRing size={17} />}
+            open={openSection === 'notifications'}
+            onToggle={() => setOpenSection(openSection === 'notifications' ? null : 'notifications')}
+          >
+            <div className="grid gap-2 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3">
+                <input className="mt-1 size-4 accent-brand" type="checkbox" checked={soundEnabled} onChange={(event) => onSoundEnabledChange(event.target.checked)} />
+                <span><span className="block text-sm font-bold text-text">النطق العربي</span><span className="mt-1 block text-xs leading-5 text-text-muted">صوت محلي بالعبارات نفسها الموجودة في FocusFlow.</span></span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3">
+                <input className="mt-1 size-4 accent-brand" type="checkbox" checked={timerNotificationsEnabled} onChange={onToggleTimerNotifications} disabled={!notificationsSupported} />
+                <span><span className="block text-sm font-bold text-text">إشعارات المؤقت</span><span className="mt-1 block text-xs leading-5 text-text-muted">إشعار عند الانتقال بين العمل والاستراحة وانتهاء الجولة</span></span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-3 sm:col-span-2">
+                <input className="mt-1 size-4 accent-brand" type="checkbox" checked={prayerAlertsEnabled} onChange={onTogglePrayerAlerts} disabled={!notificationsSupported} />
+                <span><span className="block text-sm font-bold text-text">تنبيهات الصلاة</span><span className="mt-1 block text-xs leading-5 text-text-muted">تذكير قبل دخول الوقت وعند حلول الصلاة المحددة</span></span>
+              </label>
+            </div>
+
+            <label className="flex flex-col gap-2 rounded-xl border border-border px-3 py-3">
+              <span className="flex items-center justify-between gap-2 text-sm font-bold text-text"><span>مستوى الصوت</span><span className="text-xs tabular-nums text-text-muted">{soundVolume}%</span></span>
+              <input className="w-full cursor-pointer accent-brand disabled:cursor-not-allowed disabled:opacity-50" type="range" min="0" max="100" step="1" value={soundVolume} aria-label="مستوى صوت التنبيه" disabled={!soundEnabled} onChange={(event) => onSoundVolumeChange(Number(event.target.value))} />
+            </label>
+
+            <div className="flex flex-col gap-2">
+              <h3 className="m-0 text-sm font-bold text-text">جرب أصوات المؤقت</h3>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {ALERT_PREVIEWS.filter((preview) => preview.group === 'timer').map((preview) => (
+                  <button key={preview.id} type="button" className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3 text-start text-xs font-semibold text-text-secondary transition-colors hover:border-brand/40 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50" onClick={() => onTestSound(preview.id)} disabled={!soundEnabled}>
+                    <Volume2 size={15} className="shrink-0 text-brand" aria-hidden="true" />{preview.label}
+                  </button>
+                ))}
+              </div>
+              <h3 className="m-0 mt-2 text-sm font-bold text-text">جرب أصوات الصلوات</h3>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {ALERT_PREVIEWS.filter((preview) => preview.group === 'prayer').map((preview) => (
+                  <button key={preview.id} type="button" className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3 text-start text-xs font-semibold text-text-secondary transition-colors hover:border-brand/40 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-50" onClick={() => onTestSound(preview.id)} disabled={!soundEnabled}>
+                    <Volume2 size={15} className="shrink-0 text-brand" aria-hidden="true" />{preview.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {audioMessage && <p className="m-0 rounded-xl border border-brand/20 bg-brand-soft px-3 py-2.5 text-xs leading-6 text-text-secondary" role="status">{audioMessage}</p>}
+            {!notificationsSupported ? (
+              <p className="m-0 text-xs text-text-muted">إشعارات المتصفح غير مدعومة في هذا المتصفح</p>
+            ) : notificationPermission === 'denied' ? (
+              <p className="m-0 text-xs text-text-muted">إذن الإشعارات مرفوض غيره من إعدادات الموقع في المتصفح</p>
+            ) : (
+              <p className="m-0 text-xs leading-6 text-text-muted">النطق والتنبيهات المحلية يعملان أثناء تشغيل التطبيق وصول إشعار الصلاة بعد إغلاق التطبيق يتطلب خدمة Web Push وخادما لإرسال الإشعارات</p>
+            )}
+            {notificationsSupported && <button type="button" className="inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-text-secondary transition-colors hover:border-brand/40 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-focus" onClick={onTestNotification}><BellRing size={15} className="text-brand" aria-hidden="true" />تجربة الإشعار</button>}
+            <p className="m-0 rounded-xl border border-border px-3 py-2 text-xs leading-6 text-text-muted">تسجيلات التنبيه العربية مدمجة في التطبيق وتعمل دون إنترنت بعد تثبيته</p>
+          </CollapsibleSection>
+          <CollapsibleSection
             id="appearance"
             title="المظهر"
-            description="اختر الوضع ولون الواجهة."
+            description="اختر الوضع ولون الواجهة"
             icon={<Palette size={17} />}
             open={openSection === 'appearance'}
             onToggle={() => setOpenSection(openSection === 'appearance' ? null : 'appearance')}

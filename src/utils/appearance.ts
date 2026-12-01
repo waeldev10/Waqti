@@ -73,7 +73,10 @@ export function applyAppearance(theme: AppearanceTheme, preset: ColorPreset, cus
   const brand = resolveBrandColor(theme, preset, customColor)
   const rgb = hexToRgb(brand)
   const hover = theme === 'dark' ? mix(brand, '#ffffff', 0.16) : mix(brand, '#0b1020', 0.14)
-  const contrast = relativeLuminance(brand) > 0.55 ? '#111827' : '#ffffff'
+  const luminance = relativeLuminance(brand)
+  const whiteContrast = 1.05 / (luminance + 0.05)
+  const darkContrast = (luminance + 0.05) / 0.05
+  const contrast = whiteContrast >= darkContrast ? '#ffffff' : '#111827'
   const alpha = theme === 'dark' ? 0.2 : 0.12
   const root = document.documentElement
   root.style.setProperty('--brand', brand)

@@ -1,28 +1,34 @@
 {
-  "id": "/Waqti/",
+  "id": "/",
   "name": "وقتي — تنظيم يومك",
   "short_name": "وقتي",
-  "description": "مؤقت بومودورو عربي لتنظيم جلسات التركيز والاستراحة.",
+  "description": "مؤقت بومودورو عربي لتنظيم جلسات التركيز والاستراحة",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/Waqti/",
-  "scope": "/Waqti/",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "theme_color": "#0C5548",
   "background_color": "#F7FAF8",
   "icons": [
     {
-      "src": "/Waqti/icons.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
+      "src": "/pwa-192.png",
+      "purpose": "any",
+      "type": "image/png",
+      "sizes": "192x192"
     },
     {
-      "src": "/Waqti/icons.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "maskable"
+      "src": "/pwa-512.png",
+      "purpose": "any",
+      "type": "image/png",
+      "sizes": "512x512"
+    },
+    {
+      "src": "/pwa-maskable-512.png",
+      "purpose": "maskable",
+      "type": "image/png",
+      "sizes": "512x512"
     }
   ],
   "categories": [

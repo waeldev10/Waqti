@@ -40,7 +40,7 @@ export function AnalogClock({ progress }: AnalogClockProps) {
       if (time - lastPaint >= 50) {
         lastPaint = time
         const now = new Date()
-        const seconds = now.getSeconds() + now.getMilliseconds() / 1000
+        const seconds = now.getSeconds()
         const minutes = now.getMinutes() + seconds / 60
         const hours = (now.getHours() % 12) + minutes / 60
         secondRef.current?.setAttribute('transform', 'rotate(' + seconds * 6 + ' ' + CENTER + ' ' + CENTER + ')')

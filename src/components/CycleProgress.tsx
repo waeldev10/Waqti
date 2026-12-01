@@ -35,7 +35,7 @@ export function CycleProgress({
   const dots = Array.from({ length: totalSessions }, (_, index) => index + 1);
 
   return (
-    <div className="flex flex-wrap justify-center gap-[7px] [direction:ltr]" aria-label="تقدم الجلسات">
+    <div className="flex flex-wrap justify-center gap-[7px] [direction:ltr]" role="list" aria-label="تقدم الجلسات">
       {dots.map((dot) => {
         const isLongBreak = dot % longBreakInterval === 0;
         const isPast = dot < currentSession;
@@ -49,6 +49,8 @@ export function CycleProgress({
           <span
             key={dot}
             className={'inline-flex h-[27px] min-w-[27px] items-center justify-center rounded-[9px] border px-[7px] text-[.7rem] font-bold ' + stateClasses + (isLongBreak ? ' border-dashed' : '')}
+            role="listitem"
+            aria-label={'الجلسة ' + dot + (isCurrent ? ' الحالية' : isPast ? ' مكتملة' : '') + (isLongBreak ? '، بعدها راحة طويلة' : '')}
             title={isLongBreak ? 'جلسة ' + dot + ' ثم راحة طويلة' : 'جلسة ' + dot}
             aria-current={isCurrent ? 'step' : undefined}
           >

@@ -72,29 +72,29 @@ export function TimerControls({
     <>
       <div className="flex flex-wrap items-center justify-center gap-2.5">
         {isIdle && (
-          <button className={primaryButton + ' min-h-12 px-[22px]'} onClick={onStart}>
-            <Play size={20} />
+          <button type="button" className={primaryButton + ' min-h-12 px-[22px]'} onClick={onStart}>
+            <Play size={20} aria-hidden="true" />
             <span>ابدأ التركيز</span>
           </button>
         )}
 
         {isRunning && (
-          <button className={secondaryButton + ' min-h-12 px-[22px]'} onClick={() => setConfirmation('pause')}>
-            <Pause size={19} />
+          <button type="button" className={secondaryButton + ' min-h-12 px-[22px]'} onClick={() => setConfirmation('pause')}>
+            <Pause size={19} aria-hidden="true" />
             <span>إيقاف مؤقت</span>
           </button>
         )}
 
         {isPaused && (
-          <button className={primaryButton + ' min-h-12 px-[22px]'} onClick={onResume}>
-            <Play size={20} />
+          <button type="button" className={primaryButton + ' min-h-12 px-[22px]'} onClick={onResume}>
+            <Play size={20} aria-hidden="true" />
             <span>متابعة</span>
           </button>
         )}
 
         {!isIdle && (
-          <button className={ghostButton} onClick={() => setConfirmation('reset')}>
-            <RotateCcw size={17} />
+          <button type="button" className={ghostButton} onClick={() => setConfirmation('reset')}>
+            <RotateCcw size={17} aria-hidden="true" />
             <span>إعادة تعيين</span>
           </button>
         )}
@@ -121,8 +121,8 @@ export function TimerControls({
                 </h2>
                 <p className="mt-[3px] mb-0 text-[.82rem] text-text-muted" id="timer-confirm-description">
                   {isReset
-                    ? 'سيعود المؤقت إلى بداية الجلسة الحالية.'
-                    : 'ستحفظ المدة المتبقية ويمكنك متابعة الجلسة لاحقا.'}
+                    ? 'سيعود المؤقت إلى بداية الجلسة الحالية'
+                    : 'ستحفظ المدة المتبقية ويمكنك متابعة الجلسة لاحقا'}
                 </p>
               </div>
               <button

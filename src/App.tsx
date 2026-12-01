@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CalendarDays, Coffee, Focus, Info, Moon, MoonStar, RotateCcw, Settings2, Sun, Timer } from 'lucide-react'
-import { AboutDialog } from './components/AboutDialog'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { BellRing, CalendarDays, Coffee, Download, Focus, Info, Moon, MoonStar, RotateCcw, Settings2, Sun, Timer, X } from 'lucide-react'
 import { AnalogClock } from './components/AnalogClock'
 import { CycleProgress } from './components/CycleProgress'
 import { PrayerTimesPanel } from './components/PrayerTimesPanel'
 import { TimerControls } from './components/TimerControls'
-import { TimerSettingsDialog } from './components/TimerSettingsDialog'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { usePrayerTimes } from './hooks/usePrayerTimes'
 import { useTimer } from './hooks/useTimer'
+import { getAudioError, playAlert, setAudioEnabled, unlockAudio } from './services/audio'
+import type { AlertSound } from './services/audio'
 import type { PrayerSettings } from './types/prayer'
 import { DEFAULT_PRAYER_SETTINGS } from './types/prayer'
 import type { TimerMode, TimerSettings, TimerStatus } from './types/timer'
@@ -18,6 +18,16 @@ import type { ColorPreset } from './utils/appearance'
 import { getCalculationMethod } from './utils/prayer'
 import { isValidTimeZone } from './utils/time'
 import { formatTime } from './utils/timer'
+
+const AboutDialog = lazy(async () => ({ default: (await import('./components/AboutDialog')).AboutDialog }))
+const InstallHelpDialog = lazy(async () => ({ default: (await import('./components/InstallHelpDialog')).InstallHelpDialog }))
+const TimerSettingsDialog = lazy(async () => ({ default: (await import('./components/TimerSettingsDialog')).TimerSettingsDialog }))
+
+interface InAppNotice {
+  id: number
+  title: string
+  body: string
+}
 
 type Theme = 'light' | 'dark'
 interface AppearanceSettings {
@@ -77,7 +87,7 @@ function readTheme(): Theme {
 }
 
 function getModeHint(status: TimerStatus, mode: TimerMode) {
-  if (status === 'completed') return 'انتهيت من جميع الجلسات. أحسنت'
+  if (status === 'completed') return 'انتهيت من جميع الجلسات أحسنت'
   if (status === 'paused') return 'الجلسة متوقفة مؤقتا، ويمكنك المتابعة متى شئت'
   if (status === 'idle') return 'اختر مهمة واحدة وابدأ عندما تكون مستعدا'
   if (mode === 'work') return 'ركز على مهمة واحدة، واترك الباقي لوقت لاحق'
@@ -99,6 +109,37 @@ function formatHijriDate(timestamp: number) {
   }
 }
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
+}
+
+function isAppInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+}
+
+async function showAppNotification(title: string, body: string, tag: string): Promise<boolean> {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false
+  const options: NotificationOptions = { body, icon: import.meta.env.BASE_URL + 'pwa-192.png', badge: import.meta.env.BASE_URL + 'pwa-192.png', tag, silent: true }
+  try {
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration()
+      if (registration) {
+        await registration.showNotification(title, options)
+        return true
+      }
+    }
+  } catch {
+    // Fall back to the page notification API if the registration cannot display it.
+  }
+  try {
+    new Notification(title, options)
+    return true
+  } catch {
+    // Some mobile browsers only allow notifications through an active service worker.
+    return false
+  }
+}
 function App() {
   const [storedSettings, setStoredSettings] = useLocalStorage<TimerSettings>(TIMER_SETTINGS_KEY, DEFAULT_TIMER_SETTINGS)
   const settings = useMemo(() => normalizeSettings(storedSettings), [storedSettings])
@@ -108,55 +149,161 @@ function App() {
   const appearance = useMemo(() => normalizeAppearance(storedAppearance), [storedAppearance])
   const [theme, setTheme] = useState<Theme>(readTheme)
   const [prayerAlertsEnabled, setPrayerAlertsEnabled] = useLocalStorage<boolean>('waqti:prayer-alerts', false)
+  const [soundEnabled, setSoundEnabled] = useLocalStorage<boolean>('waqti:sound-enabled', true)
+  const [soundVolume, setSoundVolume] = useLocalStorage<number>('waqti:sound-volume', 65)
+  const [timerNotificationsEnabled, setTimerNotificationsEnabled] = useLocalStorage<boolean>('waqti:timer-notifications', false)
+  const [audioMessage, setAudioMessage] = useState('')
+  const [inAppNotice, setInAppNotice] = useState<InAppNotice | null>(null)
+  const [inAppNoticeVisible, setInAppNoticeVisible] = useState(false)
+  const [inAppNoticePaused, setInAppNoticePaused] = useState(false)
   const [online, setOnline] = useState(() => navigator.onLine)
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [installHelpOpen, setInstallHelpOpen] = useState(false)
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [installed, setInstalled] = useState(() => isAppInstalled())
   const [today, setToday] = useState(() => Date.now())
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const closeAbout = useCallback(() => setAboutOpen(false), [])
-  const callbacks = useMemo(() => ({ onModeChange: () => undefined, onComplete: () => undefined }), [])
+  const notificationsSupported = typeof Notification !== 'undefined'
+  const announceInApp = useCallback((title: string, body: string) => {
+    setInAppNoticePaused(false)
+    setInAppNoticeVisible(true)
+    setInAppNotice({ id: Date.now(), title, body })
+  }, [])
+  const dismissInAppNotice = useCallback(() => {
+    setInAppNoticeVisible(false)
+    setInAppNotice(null)
+    setInAppNoticePaused(false)
+  }, [])
+
+  useEffect(() => {
+    if (!inAppNotice || inAppNoticePaused) return
+    const exitTimeout = window.setTimeout(() => setInAppNoticeVisible(false), 2700)
+    const removeTimeout = window.setTimeout(() => {
+      setInAppNotice((current) => current?.id === inAppNotice.id ? null : current)
+    }, 3000)
+    return () => {
+      window.clearTimeout(exitTimeout)
+      window.clearTimeout(removeTimeout)
+    }
+  }, [inAppNotice, inAppNoticePaused])
+
+  const requestNotificationPermission = useCallback(async () => {
+    if (!notificationsSupported) return false
+    try {
+      const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission()
+      setNotificationPermission(permission)
+      return permission === 'granted'
+    } catch {
+      setNotificationPermission(Notification.permission)
+      return false
+    }
+  }, [notificationsSupported])
+
+  const handleModeChange = useCallback((mode: TimerMode) => {
+    const sound: AlertSound = mode === 'work' ? 'breakEnd' : mode === 'longBreak' ? 'longBreak' : 'workEnd'
+    const title = mode === 'work' ? 'عاد وقت التركيز' : mode === 'longBreak' ? 'بدأت الراحة الطويلة' : 'انتهت فترة العمل'
+    const body = mode === 'work' ? 'حان وقت جلسة تركيز جديدة' : mode === 'longBreak' ? 'خذ استراحة طويلة ثم عد بنشاط' : 'حان وقت الاستراحة'
+    announceInApp(title, body)
+    if (soundEnabled) void playAlert(sound, soundVolume)
+    if (timerNotificationsEnabled) void showAppNotification(title, body, 'waqti-timer-' + mode)
+  }, [announceInApp, soundEnabled, soundVolume, timerNotificationsEnabled])
+
+  const handleTimerComplete = useCallback(() => {
+    announceInApp('اكتملت دورات العمل', 'أحسنت، أنهيت جميع جلسات هذه الجولة')
+    if (soundEnabled) void playAlert('complete', soundVolume)
+    if (timerNotificationsEnabled) void showAppNotification('اكتملت دورات العمل', 'أحسنت، أنهيت جميع جلسات هذه الجولة', 'waqti-timer-complete')
+  }, [announceInApp, soundEnabled, soundVolume, timerNotificationsEnabled])
+
+  const callbacks = useMemo(() => ({ onModeChange: handleModeChange, onComplete: handleTimerComplete }), [handleModeChange, handleTimerComplete])
   const timer = useTimer(settings, callbacks)
 
   const handlePrayerSettingsChange = useCallback((patch: Partial<PrayerSettings>) => {
     setStoredPrayerSettings((previous) => normalizePrayerSettings({ ...previous, ...patch }))
   }, [setStoredPrayerSettings])
 
-  const handlePrayerAlert = useCallback((alert: { type: 'upcoming' | 'started'; prayer: { name: string; arabicName: string; time: string; dateKey: string } }) => {
-    if (!prayerAlertsEnabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+const handlePrayerAlert = useCallback((alert: { type: 'upcoming' | 'started'; prayer: { name: string; arabicName: string; time: string; dateKey: string } }) => {
     const isStarted = alert.type === 'started'
     const title = isStarted ? 'حان وقت صلاة ' + alert.prayer.arabicName : 'اقترب موعد صلاة ' + alert.prayer.arabicName
     const body = alert.prayer.arabicName + ': ' + alert.prayer.time
-    try {
-      new Notification(title, {
-        body,
-        icon: import.meta.env.BASE_URL + 'icons.svg',
-        tag: 'waqti-prayer-' + alert.prayer.dateKey + '-' + alert.prayer.name,
-      })
-    } catch {
-      // Notification is unavailable in some installed-browser contexts.
-    }
-  }, [prayerAlertsEnabled])
+    const sound = (isStarted ? 'prayer-' : 'upcoming-') + alert.prayer.name as AlertSound
+    if (prayerAlertsEnabled) announceInApp(title, body)
+    if (soundEnabled && prayerAlertsEnabled) void playAlert(sound, soundVolume)
+    if (prayerAlertsEnabled) void showAppNotification(title, body, 'waqti-prayer-' + alert.prayer.dateKey + '-' + alert.prayer.name)
+  }, [announceInApp, prayerAlertsEnabled, soundEnabled, soundVolume])
 
   const prayer = usePrayerTimes(prayerSettings, handlePrayerSettingsChange, handlePrayerAlert, online)
-  const notificationsSupported = typeof Notification !== 'undefined'
 
-  const handleTogglePrayerAlerts = useCallback(async () => {
-    if (prayerAlertsEnabled) {
-      setPrayerAlertsEnabled(false)
+const handleTogglePrayerAlerts = useCallback(async () => {
+    if (prayerAlertsEnabled) { setPrayerAlertsEnabled(false); return }
+    if (await requestNotificationPermission()) setPrayerAlertsEnabled(true)
+  }, [prayerAlertsEnabled, requestNotificationPermission, setPrayerAlertsEnabled])
+
+  const handleToggleTimerNotifications = useCallback(async () => {
+    if (timerNotificationsEnabled) { setTimerNotificationsEnabled(false); return }
+    if (await requestNotificationPermission()) setTimerNotificationsEnabled(true)
+  }, [requestNotificationPermission, setTimerNotificationsEnabled, timerNotificationsEnabled])
+
+  const handleSoundEnabledChange = useCallback((enabled: boolean) => {
+    setSoundEnabled(enabled)
+    setAudioEnabled(enabled)
+    if (enabled) { unlockAudio(); setAudioMessage('تم تفعيل التنبيهات الصوتية') }
+    else setAudioMessage('تم إيقاف التنبيهات الصوتية')
+  }, [setSoundEnabled])
+
+  const handleTestSound = useCallback(async (sound: AlertSound) => {
+    unlockAudio()
+    setAudioMessage('جار تشغيل التنبيه الصوتي')
+    const played = await playAlert(sound, soundVolume)
+    setAudioMessage(played ? 'تم تشغيل التنبيه التجريبي' : 'تعذر تشغيل الصوت: ' + (getAudioError() ?? 'تحقق من مستوى الصوت ثم أعد المحاولة'))
+  }, [soundVolume])
+
+  const handleTestNotification = useCallback(async () => {
+    if (!(await requestNotificationPermission())) {
+      setAudioMessage('لم يسمح بالإشعارات راجع إذن الإشعارات في إعدادات المتصفح')
       return
     }
-    if (!notificationsSupported) return
+    const shown = await showAppNotification('إشعار تجريبي من وقتي', 'إذا ظهر هذا الإشعار، فإعدادات التنبيهات تعمل', 'waqti-notification-test-' + Date.now())
+    announceInApp('إشعار تجريبي من وقتي', 'إذا ظهر هذا التنبيه داخل التطبيق، فواجهة الإشعارات تعمل')
+    setAudioMessage(shown ? 'تم إرسال الإشعار التجريبي' : 'تعذر عرض الإشعار تحقق من إذن الموقع وإعدادات إشعارات الجهاز')
+  }, [announceInApp, requestNotificationPermission])
+
+  const handleInstallApp = useCallback(async () => {
+    if (!installPrompt) { setInstallHelpOpen(true); return }
     try {
-      const permission = Notification.permission === 'granted'
-        ? 'granted'
-        : await Notification.requestPermission()
-      setNotificationPermission(permission)
-      if (permission === 'granted') setPrayerAlertsEnabled(true)
-    } catch {
-      setNotificationPermission(Notification.permission)
+      await installPrompt.prompt()
+      const choice = await installPrompt.userChoice
+      if (choice.outcome === 'accepted') setInstalled(true)
+    } finally { setInstallPrompt(null) }
+  }, [installPrompt])
+
+useEffect(() => {
+    setAudioEnabled(soundEnabled)
+    if (!soundEnabled) return
+    let didUnlock = false
+    const unlockOnGesture = () => {
+      if (didUnlock) return
+      didUnlock = true
+      unlockAudio()
+      setAudioMessage('تم السماح بتشغيل الصوت؛ سيبدأ تجهيز النموذج عند أول تنبيه')
+      window.removeEventListener('pointerdown', unlockOnGesture)
+      window.removeEventListener('keydown', unlockOnGesture)
     }
-  }, [notificationsSupported, prayerAlertsEnabled, setPrayerAlertsEnabled])
+    window.addEventListener('pointerdown', unlockOnGesture)
+    window.addEventListener('keydown', unlockOnGesture)
+    return () => { window.removeEventListener('pointerdown', unlockOnGesture); window.removeEventListener('keydown', unlockOnGesture) }
+  }, [soundEnabled])
+
+  useEffect(() => {
+    if ('storage' in navigator && 'persist' in navigator.storage) void navigator.storage.persist().catch(() => undefined)
+    const onBeforeInstall = (event: Event) => { event.preventDefault(); setInstallPrompt(event as BeforeInstallPromptEvent) }
+    const onInstalled = () => { setInstalled(true); setInstallPrompt(null) }
+    window.addEventListener('beforeinstallprompt', onBeforeInstall)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstall); window.removeEventListener('appinstalled', onInstalled) }
+  }, [])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -226,7 +373,12 @@ function App() {
           <span>وقتي</span>
         </a>
 
-        <div className="flex items-center gap-2 max-[680px]:gap-0.5" aria-label="إجراءات التطبيق">
+        <div className="flex items-center gap-2 max-[680px]:gap-0.5" role="group" aria-label="إجراءات التطبيق">
+          {!installed && (
+            <button type="button" className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-brand bg-brand px-3 text-xs font-bold text-brand-contrast transition-colors hover:bg-brand-hover focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus max-[420px]:size-[39px] max-[420px]:min-h-0 max-[420px]:px-0" onClick={() => void handleInstallApp()} aria-label={installPrompt ? 'تثبيت وقتي' : 'عرض طريقة تثبيت وقتي'} title={installPrompt ? 'تثبيت وقتي' : 'عرض طريقة التثبيت'}>
+              <Download size={16} aria-hidden="true" /><span className="max-[420px]:hidden">تثبيت التطبيق</span>
+            </button>
+          )}
           <button
             className="flex size-[42px] items-center justify-center rounded-[13px] border border-transparent bg-transparent p-0 text-text-secondary transition-colors duration-150 hover:border-border hover:bg-surface hover:text-brand focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-focus max-[680px]:size-[39px]"
             type="button"
@@ -257,6 +409,19 @@ function App() {
           </button>
         </div>
       </header>
+
+      {inAppNotice && (
+        <aside key={inAppNotice.id} className={'fixed inset-x-0 top-[calc(12px+env(safe-area-inset-top))] z-50 mx-auto flex w-[min(100%-24px,440px)] items-start gap-3 rounded-2xl border border-border bg-surface p-4 text-text transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ' + (inAppNoticeVisible ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0')} aria-label="إشعار من وقتي" onMouseEnter={() => setInAppNoticePaused(true)} onMouseLeave={() => setInAppNoticePaused(false)} onFocusCapture={() => setInAppNoticePaused(true)} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInAppNoticePaused(false) }}>
+          <BellRing className="mt-0.5 shrink-0 text-brand" size={19} aria-hidden="true" />
+          <div className="min-w-0 flex-1" role="status" aria-live="polite" aria-atomic="true">
+            <p className="m-0 text-sm font-bold">{inAppNotice.title}</p>
+            <p className="m-0 mt-1 text-xs leading-5 text-text-secondary">{inAppNotice.body}</p>
+          </div>
+          <button type="button" className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-text-muted hover:bg-surface-2 hover:text-text focus-visible:outline-2 focus-visible:outline-focus" onClick={dismissInAppNotice} aria-label="إغلاق الإشعار">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </aside>
+      )}
 
       <main className="mx-auto w-full max-w-[820px] flex-1 pt-[clamp(30px,6vh,58px)] pb-12 max-[680px]:pt-[27px] max-[680px]:pb-9" id="main">
         <section className="mx-auto mb-[22px] flex w-fit max-w-full flex-wrap items-center justify-center gap-x-[14px] gap-y-[5px] rounded-full border border-border bg-surface px-4 py-[7px] text-[.78rem] font-semibold text-text-muted max-[680px]:mb-4 max-[680px]:gap-x-[10px] max-[680px]:text-[.72rem]" aria-label="تاريخ اليوم">
@@ -359,9 +524,10 @@ function App() {
         />
       </main>
 
-      <AboutDialog open={aboutOpen} onClose={closeAbout} />
+      {aboutOpen && <Suspense fallback={null}><AboutDialog open onClose={closeAbout} /></Suspense>}
+      {installHelpOpen && <Suspense fallback={null}><InstallHelpDialog open onClose={() => setInstallHelpOpen(false)} /></Suspense>}
 
-      <TimerSettingsDialog
+      {settingsOpen && <Suspense fallback={null}><TimerSettingsDialog
         open={settingsOpen}
         settings={settings}
         theme={theme}
@@ -376,13 +542,22 @@ function App() {
         locationError={prayer.locationError}
         onLocate={() => void prayer.locate()}
         prayerAlertsEnabled={prayerAlertsEnabled}
+        soundEnabled={soundEnabled}
+        soundVolume={soundVolume}
+        timerNotificationsEnabled={timerNotificationsEnabled}
+        audioMessage={audioMessage}
+        onSoundEnabledChange={handleSoundEnabledChange}
+        onSoundVolumeChange={(volume) => setSoundVolume(Math.min(100, Math.max(0, volume)))}
+        onToggleTimerNotifications={() => void handleToggleTimerNotifications()}
+        onTestNotification={() => void handleTestNotification()}
+        onTestSound={(sound) => void handleTestSound(sound)}
         notificationsSupported={notificationsSupported}
         notificationPermission={notificationPermission}
         onTogglePrayerAlerts={() => void handleTogglePrayerAlerts()}
         onClose={closeSettings}
         onChange={(next) => setStoredSettings(normalizeSettings(next))}
         onReset={() => setStoredSettings({ ...DEFAULT_TIMER_SETTINGS })}
-      />
+      /></Suspense>}
     </div>
   )
 }

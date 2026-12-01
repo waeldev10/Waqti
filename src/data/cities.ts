@@ -74,7 +74,7 @@ export const COUNTRIES: Country[] = [
     name: 'الأردن',
     code: 'JO',
     cities: [
-      city('عمّان', 31.9539, 35.9106, 'Asia/Amman'),
+      city('عمان', 31.9539, 35.9106, 'Asia/Amman'),
       city('الزرقاء', 32.0727, 36.0878, 'Asia/Amman'),
       city('إربد', 32.5556, 35.85, 'Asia/Amman'),
       city('العقبة', 29.5326, 35.0067, 'Asia/Amman'),
@@ -143,7 +143,7 @@ export const COUNTRIES: Country[] = [
     ],
   },
   {
-    name: 'عُمان',
+    name: 'عمان',
     code: 'OM',
     cities: [
       city('مسقط', 23.588, 58.3829, 'Asia/Muscat'),

@@ -22,14 +22,6 @@
 
 @font-face {
   font-family: 'Thmanyah Sans';
-  src: url('./assets/fonts/thmanyahsans-Light.woff2') format('woff2');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Thmanyah Sans';
   src: url('./assets/fonts/thmanyahsans-Regular.woff2') format('woff2');
   font-weight: 400;
   font-style: normal;
@@ -68,7 +60,7 @@
   --ring-track: #E5EDE8;
   --text: #183B33;
   --text-secondary: #526A61;
-  --text-muted: #70847B;
+  --text-muted: #5B7066;
   --font-family: 'Thmanyah Sans', Tahoma, Arial, sans-serif;
 }
 
@@ -117,6 +109,14 @@
 
   button {
     color: inherit;
+  }
+
+  :where(button:not(:disabled), [role='button']:not([aria-disabled='true']), a[href], summary, select, input[type='checkbox'], input[type='radio'], input[type='range']) {
+    cursor: pointer;
+  }
+
+  :where(button:disabled, [role='button'][aria-disabled='true']) {
+    cursor: not-allowed;
   }
 
   ::selection {

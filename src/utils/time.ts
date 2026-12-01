@@ -208,12 +208,12 @@ function formatDurationParts(totalSeconds: number): string {
       seconds,
       'ثانية',
       'ثانيتان',
-      'ثوانٍ',
+      'ثوان',
       'ثانية',
     )}`;
   }
 
-  return arabicUnit(seconds, 'ثانية', 'ثانيتان', 'ثوانٍ', 'ثانية');
+  return arabicUnit(seconds, 'ثانية', 'ثانيتان', 'ثوان', 'ثانية');
 }
 
 export function formatRemainingTime(

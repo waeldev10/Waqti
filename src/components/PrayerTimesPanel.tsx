@@ -129,7 +129,7 @@ export function PrayerTimesPanel({
       )}
       {refreshError && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-2 px-5 py-3 text-xs text-text-secondary sm:px-6">
-          <span>تعذر جلب المواقيت الآن؛ نعرض آخر جدول محفوظ أو الحساب المحلي.</span>
+          <span>تعذر جلب المواقيت الآن؛ نعرض آخر جدول محفوظ أو الحساب المحلي</span>
           <button type="button" className="font-bold text-brand underline underline-offset-4" onClick={onRetryRefresh}>أعد المحاولة</button>
         </div>
       )}
@@ -141,7 +141,7 @@ export function PrayerTimesPanel({
           </span>
           <h3 className="m-0 text-lg font-extrabold text-text">حدد موقع مواقيتك</h3>
           <p className="mt-2 mb-0 max-w-[42ch] text-sm leading-7 text-text-secondary">
-            اختر مدينة يدويًا أو اسمح باستخدام موقعك الحالي. تحفظ المواقيت على هذا الجهاز لتبقى متاحة دون إنترنت.
+            اختر مدينة يدويا أو اسمح باستخدام موقعك الحالي تحفظ المواقيت على هذا الجهاز لتبقى متاحة دون إنترنت
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button
