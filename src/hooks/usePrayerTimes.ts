@@ -143,11 +143,12 @@ export function usePrayerTimes(
     tomorrow: PrayerTime[];
   } | null>(null);
   const [lastRefreshRequestKey, setLastRefreshRequestKey] = useState('');
+  const [startedRefreshRequestKey, setStartedRefreshRequestKey] = useState('');
   const [failedRefreshRequestKey, setFailedRefreshRequestKey] = useState('');
   const [refreshAttempt, setRefreshAttempt] = useState(0);
   const refreshEligible = online && hasCoords && apiCoordinates !== null;
   const requestKey = `${scheduleSignature}:${todayKey}:${refreshAttempt}`;
-  const refreshingTimes = refreshEligible && lastRefreshRequestKey !== requestKey;
+  const refreshingTimes = refreshEligible && startedRefreshRequestKey === requestKey && lastRefreshRequestKey !== requestKey;
   const refreshError = failedRefreshRequestKey === requestKey;
 
   const fetchedIsCurrent = fetchedSchedule?.signature === scheduleSignature &&
@@ -173,40 +174,48 @@ export function usePrayerTimes(
       return;
     }
 
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 12000);
     let current = true;
-    const parts = parseDateKey(todayKey);
-    const tomorrowParts = addDaysToParts(parts, 1);
-    const coordinates = apiCoordinates;
-
-    void Promise.all([
-      fetchPrayerDayFromCity(parts, coordinates, settings.method, timeZone, controller.signal).catch(() => null),
-      fetchPrayerDayFromCity(tomorrowParts, coordinates, settings.method, timeZone, controller.signal).catch(() => null),
-    ]).then(([today, tomorrow]) => {
+    let controller: AbortController | null = null;
+    let requestTimeoutId = 0;
+    const startDelayId = window.setTimeout(() => {
       if (!current) return;
-      if (!today && !tomorrow) {
-        setFailedRefreshRequestKey(requestKey);
-        return;
-      }
-      setFailedRefreshRequestKey('');
-      if (today) cachePrayerDay(scheduleSignature, today);
-      if (tomorrow) cachePrayerDay(scheduleSignature, tomorrow);
-      setFetchedSchedule({
-        signature: scheduleSignature,
-        todayKey,
-        today: today ?? cachedSchedule?.today ?? localSchedule.today,
-        tomorrow: tomorrow ?? cachedSchedule?.tomorrow ?? localSchedule.tomorrow,
+      controller = new AbortController();
+      const activeController = controller;
+      setStartedRefreshRequestKey(requestKey);
+      requestTimeoutId = window.setTimeout(() => activeController.abort(), 12000);
+      const parts = parseDateKey(todayKey);
+      const tomorrowParts = addDaysToParts(parts, 1);
+      const coordinates = apiCoordinates;
+
+      void Promise.all([
+        fetchPrayerDayFromCity(parts, coordinates, settings.method, timeZone, activeController.signal).catch(() => null),
+        fetchPrayerDayFromCity(tomorrowParts, coordinates, settings.method, timeZone, activeController.signal).catch(() => null),
+      ]).then(([today, tomorrow]) => {
+        if (!current) return;
+        if (!today && !tomorrow) {
+          setFailedRefreshRequestKey(requestKey);
+          return;
+        }
+        setFailedRefreshRequestKey("");
+        if (today) cachePrayerDay(scheduleSignature, today);
+        if (tomorrow) cachePrayerDay(scheduleSignature, tomorrow);
+        setFetchedSchedule({
+          signature: scheduleSignature,
+          todayKey,
+          today: today ?? cachedSchedule?.today ?? localSchedule.today,
+          tomorrow: tomorrow ?? cachedSchedule?.tomorrow ?? localSchedule.tomorrow,
+        });
+      }).finally(() => {
+        window.clearTimeout(requestTimeoutId);
+        if (current) setLastRefreshRequestKey(requestKey);
       });
-    }).finally(() => {
-      window.clearTimeout(timeoutId);
-      if (current) setLastRefreshRequestKey(requestKey);
-    });
+    }, 1200);
 
     return () => {
       current = false;
-      window.clearTimeout(timeoutId);
-      controller.abort();
+      window.clearTimeout(startDelayId);
+      window.clearTimeout(requestTimeoutId);
+      controller?.abort();
     };
   }, [
     online,

@@ -139,7 +139,7 @@ export function PrayerTimesPanel({
           <span className="mb-4 grid size-14 place-items-center rounded-full bg-brand-soft text-brand" aria-hidden="true">
             <MapPin size={25} />
           </span>
-          <h3 className="m-0 text-lg font-extrabold text-text">حدد موقع مواقيتك</h3>
+          <h2 className="m-0 text-lg font-extrabold text-text">حدد موقع مواقيتك</h2>
           <p className="mt-2 mb-0 max-w-[42ch] text-sm leading-7 text-text-secondary">
             اختر مدينة يدويا أو اسمح باستخدام موقعك الحالي تحفظ المواقيت على هذا الجهاز لتبقى متاحة دون إنترنت
           </p>
@@ -225,3 +225,4 @@ export function PrayerTimesPanel({
     </section>
   )
 }
+

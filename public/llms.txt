@@ -1,0 +1,14 @@
+# Waqti
+
+> Waqti is an Arabic, right-to-left productivity app that combines a Pomodoro timer with prayer times. It is a client-side Progressive Web App with offline support for core features.
+
+## Project
+- [Repository](https://github.com/waeldev10/Waqti)
+- [README in Arabic and English](https://github.com/waeldev10/Waqti/blob/main/README.md)
+- [Web app manifest](https://github.com/waeldev10/Waqti/blob/main/public/manifest.webmanifest)
+
+## Key behavior
+- Timer state is restored from saved timestamps when the app reopens; JavaScript does not continue running after the app is closed.
+- Prayer times are refreshed online when possible and cached locally for offline access.
+- Audio alerts and browser notifications are available while the app is open; background push notifications are not provided.
+- User preferences are stored locally in the browser. The app does not require an account.

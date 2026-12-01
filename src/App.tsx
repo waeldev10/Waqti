@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BellRing, CalendarDays, Coffee, Download, Focus, Info, Moon, MoonStar, RotateCcw, Settings2, Sun, Timer, X } from 'lucide-react'
 import { AnalogClock } from './components/AnalogClock'
 import { CycleProgress } from './components/CycleProgress'
@@ -27,6 +27,7 @@ interface InAppNotice {
   id: number
   title: string
   body: string
+  durationMs: number
 }
 
 type Theme = 'light' | 'dark'
@@ -37,6 +38,7 @@ interface AppearanceSettings {
 const TIMER_SETTINGS_KEY = 'waqti:timer-settings'
 const PRAYER_SETTINGS_KEY = 'waqti:prayer-settings'
 const APPEARANCE_SETTINGS_KEY = 'waqti:appearance'
+const INSTALLED_STORAGE_KEY = 'waqti:pwa-installed:v1'
 
 function clampSetting(value: unknown, fallback: number, minimum: number, maximum: number) {
   const number = typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : fallback
@@ -115,7 +117,14 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 function isAppInstalled() {
-  return window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
+  if (window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)) return true
+  try { return window.localStorage.getItem(INSTALLED_STORAGE_KEY) === "true" }
+  catch { return false }
+}
+
+function rememberInstalled() {
+  try { window.localStorage.setItem(INSTALLED_STORAGE_KEY, "true") }
+  catch { /* Standalone display mode remains an installation signal. */ }
 }
 
 async function showAppNotification(title: string, body: string, tag: string): Promise<boolean> {
@@ -157,6 +166,7 @@ function App() {
   const [inAppNoticeVisible, setInAppNoticeVisible] = useState(false)
   const [inAppNoticePaused, setInAppNoticePaused] = useState(false)
   const [online, setOnline] = useState(() => navigator.onLine)
+  const onlineStatusRef = useRef(online)
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
@@ -167,10 +177,10 @@ function App() {
   const closeSettings = useCallback(() => setSettingsOpen(false), [])
   const closeAbout = useCallback(() => setAboutOpen(false), [])
   const notificationsSupported = typeof Notification !== 'undefined'
-  const announceInApp = useCallback((title: string, body: string) => {
+  const announceInApp = useCallback((title: string, body: string, durationMs = 3000) => {
     setInAppNoticePaused(false)
     setInAppNoticeVisible(true)
-    setInAppNotice({ id: Date.now(), title, body })
+    setInAppNotice({ id: Date.now(), title, body, durationMs })
   }, [])
   const dismissInAppNotice = useCallback(() => {
     setInAppNoticeVisible(false)
@@ -180,10 +190,10 @@ function App() {
 
   useEffect(() => {
     if (!inAppNotice || inAppNoticePaused) return
-    const exitTimeout = window.setTimeout(() => setInAppNoticeVisible(false), 2700)
+    const exitTimeout = window.setTimeout(() => setInAppNoticeVisible(false), Math.max(0, inAppNotice.durationMs - 300))
     const removeTimeout = window.setTimeout(() => {
       setInAppNotice((current) => current?.id === inAppNotice.id ? null : current)
-    }, 3000)
+    }, inAppNotice.durationMs)
     return () => {
       window.clearTimeout(exitTimeout)
       window.clearTimeout(removeTimeout)
@@ -275,7 +285,7 @@ const handleTogglePrayerAlerts = useCallback(async () => {
     try {
       await installPrompt.prompt()
       const choice = await installPrompt.userChoice
-      if (choice.outcome === 'accepted') setInstalled(true)
+      if (choice.outcome === 'accepted') { rememberInstalled(); setInstalled(true) }
     } finally { setInstallPrompt(null) }
   }, [installPrompt])
 
@@ -297,12 +307,30 @@ useEffect(() => {
   }, [soundEnabled])
 
   useEffect(() => {
-    if ('storage' in navigator && 'persist' in navigator.storage) void navigator.storage.persist().catch(() => undefined)
-    const onBeforeInstall = (event: Event) => { event.preventDefault(); setInstallPrompt(event as BeforeInstallPromptEvent) }
-    const onInstalled = () => { setInstalled(true); setInstallPrompt(null) }
-    window.addEventListener('beforeinstallprompt', onBeforeInstall)
-    window.addEventListener('appinstalled', onInstalled)
-    return () => { window.removeEventListener('beforeinstallprompt', onBeforeInstall); window.removeEventListener('appinstalled', onInstalled) }
+    if ("storage" in navigator && "persist" in navigator.storage) void navigator.storage.persist().catch(() => undefined)
+    const syncInstalled = () => {
+      const currentlyInstalled = isAppInstalled()
+      setInstalled(currentlyInstalled)
+      if (currentlyInstalled) { rememberInstalled(); setInstallPrompt(null) }
+    }
+    const onBeforeInstall = (event: Event) => {
+      if (isAppInstalled()) { event.preventDefault(); setInstalled(true); return }
+      event.preventDefault()
+      setInstallPrompt(event as BeforeInstallPromptEvent)
+    }
+    const onInstalled = () => { rememberInstalled(); setInstalled(true); setInstallPrompt(null) }
+    const standaloneQuery = window.matchMedia("(display-mode: standalone)")
+    syncInstalled()
+    window.addEventListener("beforeinstallprompt", onBeforeInstall)
+    window.addEventListener("appinstalled", onInstalled)
+    window.addEventListener("pageshow", syncInstalled)
+    standaloneQuery.addEventListener("change", syncInstalled)
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall)
+      window.removeEventListener("appinstalled", onInstalled)
+      window.removeEventListener("pageshow", syncInstalled)
+      standaloneQuery.removeEventListener("change", syncInstalled)
+    }
   }, [])
 
   useEffect(() => {
@@ -316,14 +344,29 @@ useEffect(() => {
   }, [theme, appearance.colorPreset, appearance.customColor])
 
   useEffect(() => {
-    const updateOnline = () => setOnline(navigator.onLine)
-    window.addEventListener('online', updateOnline)
-    window.addEventListener('offline', updateOnline)
-    return () => {
-      window.removeEventListener('online', updateOnline)
-      window.removeEventListener('offline', updateOnline)
+    const notifyStatus = (isOnline: boolean) => {
+      announceInApp(
+        isOnline ? 'عاد الاتصال بالإنترنت' : 'أنت الآن غير متصل بالإنترنت',
+        isOnline ? 'يمكن الآن تحديث مواقيت الصلاة' : 'بعض الميزات قد لا تكون متاحة؛ المؤقت والبيانات المحفوظة يعملان دون اتصال',
+        5000,
+      )
     }
-  }, [])
+
+    if (!navigator.onLine) notifyStatus(false)
+    const updateOnline = () => {
+      const nextStatus = navigator.onLine
+      if (onlineStatusRef.current === nextStatus) return
+      onlineStatusRef.current = nextStatus
+      setOnline(nextStatus)
+      notifyStatus(nextStatus)
+    }
+    window.addEventListener("online", updateOnline)
+    window.addEventListener("offline", updateOnline)
+    return () => {
+      window.removeEventListener("online", updateOnline)
+      window.removeEventListener("offline", updateOnline)
+    }
+  }, [announceInApp])
 
   useEffect(() => {
     const interval = window.setInterval(() => setToday(Date.now()), 60_000)

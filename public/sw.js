@@ -89,7 +89,10 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).then((response) => {
-      if (response.ok) void caches.open(CACHE_NAME).then((cache) => cache.put(INDEX_URL, response.clone()))
+      if (response.ok) {
+        const responseToCache = response.clone()
+        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(INDEX_URL, responseToCache)))
+      }
       return response
     }).catch(async () => (await caches.match(request)) ?? (await caches.match(INDEX_URL))))
     return
@@ -99,7 +102,10 @@ self.addEventListener('fetch', (event) => {
     const cached = await caches.match(request)
     if (cached) return cached
     const response = await fetch(request)
-    if (response.ok) void caches.open(CACHE_NAME).then((cache) => cache.put(request, response.clone()))
+    if (response.ok) {
+      const responseToCache = response.clone()
+      event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put(request, responseToCache)))
+    }
     return response
   })())
 })
@@ -127,3 +133,4 @@ self.addEventListener('notificationclick', (event) => {
     return self.clients.openWindow(target)
   }))
 })
+
