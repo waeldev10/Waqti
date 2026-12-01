@@ -38,7 +38,6 @@ interface AppearanceSettings {
 const TIMER_SETTINGS_KEY = 'waqti:timer-settings'
 const PRAYER_SETTINGS_KEY = 'waqti:prayer-settings'
 const APPEARANCE_SETTINGS_KEY = 'waqti:appearance'
-const INSTALLED_STORAGE_KEY = 'waqti:pwa-installed:v1'
 
 function clampSetting(value: unknown, fallback: number, minimum: number, maximum: number) {
   const number = typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : fallback
@@ -117,14 +116,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 function isAppInstalled() {
-  if (window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)) return true
-  try { return window.localStorage.getItem(INSTALLED_STORAGE_KEY) === "true" }
-  catch { return false }
-}
-
-function rememberInstalled() {
-  try { window.localStorage.setItem(INSTALLED_STORAGE_KEY, "true") }
-  catch { /* Standalone display mode remains an installation signal. */ }
+  return window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone)
 }
 
 async function showAppNotification(title: string, body: string, tag: string): Promise<boolean> {
@@ -285,7 +277,7 @@ const handleTogglePrayerAlerts = useCallback(async () => {
     try {
       await installPrompt.prompt()
       const choice = await installPrompt.userChoice
-      if (choice.outcome === 'accepted') { rememberInstalled(); setInstalled(true) }
+      if (choice.outcome === 'accepted') { setInstalled(true) }
     } finally { setInstallPrompt(null) }
   }, [installPrompt])
 
@@ -311,14 +303,14 @@ useEffect(() => {
     const syncInstalled = () => {
       const currentlyInstalled = isAppInstalled()
       setInstalled(currentlyInstalled)
-      if (currentlyInstalled) { rememberInstalled(); setInstallPrompt(null) }
+      if (currentlyInstalled) { setInstallPrompt(null) }
     }
     const onBeforeInstall = (event: Event) => {
       if (isAppInstalled()) { event.preventDefault(); setInstalled(true); return }
       event.preventDefault()
       setInstallPrompt(event as BeforeInstallPromptEvent)
     }
-    const onInstalled = () => { rememberInstalled(); setInstalled(true); setInstallPrompt(null) }
+    const onInstalled = () => { setInstalled(true); setInstallPrompt(null) }
     const standaloneQuery = window.matchMedia("(display-mode: standalone)")
     syncInstalled()
     window.addEventListener("beforeinstallprompt", onBeforeInstall)
@@ -606,3 +598,4 @@ useEffect(() => {
 }
 
 export default App
+

@@ -9,7 +9,6 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#0C5548",
   "background_color": "#F7FAF8",
   "icons": [
     {
@@ -36,3 +35,4 @@
     "lifestyle"
   ]
 }
+

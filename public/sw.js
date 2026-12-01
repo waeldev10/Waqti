@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'waqti-'
-const CACHE_NAME = 'waqti-shell-v7'
+const CACHE_NAME = 'waqti-shell-v8'
 const APP_SCOPE = self.registration.scope
 const appUrl = (path = '') => new URL(path, APP_SCOPE).href
 const INDEX_URL = appUrl('index.html')
@@ -36,9 +36,10 @@ async function getBuildAssets(cache) {
   try {
     const response = await fetch(manifestUrl, { cache: 'reload' })
     if (response.ok) {
+      const responseToCache = response.clone()
       const manifest = await response.json()
       const assets = Object.values(manifest).flatMap((entry) => [entry.file, ...(entry.css ?? []), ...(entry.assets ?? [])])
-      await cache.put(manifestUrl, response.clone())
+      await cache.put(manifestUrl, responseToCache)
       return [...new Set(assets.filter(Boolean).map((asset) => appUrl(asset)))]
     }
   } catch {
@@ -133,4 +134,5 @@ self.addEventListener('notificationclick', (event) => {
     return self.clients.openWindow(target)
   }))
 })
+
 
